@@ -84,6 +84,31 @@
 <body>
   <div id="map"></div>
 
+  <!-- body 안쪽, #map 근처에 SVG defs 추가 (숨김 처리) -->
+<svg width="0" height="0" style="position:absolute;">
+  <defs>
+    <radialGradient id="grad-gog" cx="45%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#dc2626" stop-opacity="0.62" />
+      <stop offset="65%" stop-color="#dc2626" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="grad-bae" cx="50%" cy="50%" r="62%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.62" />
+      <stop offset="65%" stop-color="#2563eb" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="grad-sil" cx="55%" cy="55%" r="62%">
+      <stop offset="0%" stop-color="#ca8a04" stop-opacity="0.62" />
+      <stop offset="65%" stop-color="#ca8a04" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#ca8a04" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="grad-gay" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#16a34a" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#16a34a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+</svg>
+  
   <div class="top-bar">
     <div class="panel title">삼국시대 전성기 변천사 맵</div>
     <div class="panel layers">
@@ -201,6 +226,32 @@
       }
     ];
 
+    // 영토 폴리곤: 경계선 제거 + 그라데이션 채우기
+    const gradMap = {
+      '고구려': 'url(#grad-gog)',
+      '백제': 'url(#grad-bae)',
+      '신라': 'url(#grad-sil)',
+      '가야': 'url(#grad-gay)'
+    };
+    
+    data.territories.forEach(t => {
+      const layer = L.polygon(t.coords, {
+        stroke: false,
+        fill: true,
+        fillColor: t.color,
+        fillOpacity: 0.35,
+        interactive: true
+      }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
+    
+      layer.on('add', () => {
+        const pathEl = layer.getElement();
+        if (pathEl && gradMap[t.name]) {
+          pathEl.setAttribute('fill', gradMap[t.name]);
+          pathEl.setAttribute('fill-opacity', '1');
+        }
+      });
+    });
+    
     const territoryLayer = L.layerGroup().addTo(map);
     const movementLayer = L.layerGroup().addTo(map);
     const eventLayer = L.layerGroup().addTo(map);
