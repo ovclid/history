@@ -247,15 +247,15 @@
 
       // 영토 폴리곤: 경계선 제거 + SVG 방사형 그라데이션 채우기
       data.territories.forEach(t => {
-        const layer = L.polygon(t.coords, {
-          stroke: false,
-          fill: true,
-          fillColor: t.color,
-          fillOpacity: 0.35,
-          interactive: true
-        }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
-
-        layer.on('add', () => {
+          const layer = L.polygon(t.coords, {
+            stroke: false,
+            fill: true,
+            fillColor: t.color,
+            fillOpacity: 0.35,
+            interactive: true
+          }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
+        
+          // addTo() 직후에는 이미 DOM 요소가 생성되어 있으므로 바로 속성 변경
           const pathEl = layer.getElement();
           if (pathEl && gradMap[t.name]) {
             pathEl.setAttribute('fill', gradMap[t.name]);
