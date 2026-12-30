@@ -120,8 +120,8 @@
   <script>
     // 1. 지도 초기화 (API 키가 필요 없는 무료 OpenStreetMap 타일 사용)
     const map = L.map('map', { zoomControl: false }).setView([37.8, 127.2], 6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
       maxZoom: 12
     }).addTo(map);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
