@@ -66,6 +66,10 @@
     }
     .year-display { font-size: 18px; font-weight: 800; color: #1f2937; min-width: 68px; text-align: right; }
 
+    .leaflet-tile-pane {
+    filter: grayscale(85%) opacity(0.65);
+  }
+    
     /* 경로 대시 애니메이션 */
     @keyframes dashMove {
       from { stroke-dashoffset: 40; }
@@ -114,13 +118,13 @@
   </div>
 
   <script>
-    // 1. 지도 초기화 (지형 중심의 깔끔한 베이스맵)
+    // 1. 지도 초기화 (API 키가 필요 없는 무료 OpenStreetMap 타일 사용)
     const map = L.map('map', { zoomControl: false }).setView([37.8, 127.2], 6);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 12
     }).addTo(map);
-    L.control.zoom({ position: 'topleft' }).addTo(map);
+    L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
     // 2. 핵심 데이터 (추후 외부 GeoJSON 파일로 분리 가능)
     const stages = [
