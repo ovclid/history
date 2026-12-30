@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>삼국시대 전성기 변천사 인터랙티브 맵</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { width: 100%; height: 100%; font-family: 'Malgun Gothic', sans-serif; overflow: hidden; background: #e8eef2; }
+    #map { width: 100%; height: 100%; z-index: 1; }
+
+    /* 상단 바 */
+    .top-bar {
+      position: absolute; top: 14px; left: 14px; right: 14px; z-index: 1000;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      padding: 10px 16px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+      pointer-events: auto;
+    }
+    .title { font-size: 16px; font-weight: 700; color: #1f2937; }
+    .layers label { margin-left: 12px; font-size: 13px; color: #374151; cursor: pointer; }
+
+    /* 우측 사건 카드 */
+    .event-card {
+      position: absolute; top: 72px; right: 14px; width: 290px; z-index: 1000;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px);
+      padding: 16px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      transition: opacity 0.25s ease;
+    }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 700; color: #fff; margin-bottom: 8px;
+    }
+    .event-card h2 { font-size: 17px; color: #111827; margin-bottom: 4px; }
+    .event-card .meta { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
+    .event-card p { font-size: 13px; line-height: 1.5; color: #374151; margin-bottom: 12px; }
+    .card-nav { display: flex; gap: 8px; }
+    .card-nav button {
+      flex: 1; padding: 7px; border: 1px solid #d1d5db; background: #fff;
+      border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .card-nav button:hover { background: #f3f4f6; }
+
+    /* 하단 타임라인 */
+    .timeline-bar {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      width: min(820px, 94%); z-index: 1000;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px);
+      padding: 14px 20px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.16);
+      display: flex; align-items: center; gap: 16px;
+    }
+    .play-btn {
+      padding: 8px 16px; border: none; border-radius: 8px; background: #2563eb;
+      color: #fff; font-weight: 700; cursor: pointer; font-size: 13px; min-width: 78px;
+    }
+    .play-btn:hover { background: #1d4ed8; }
+    .slider-wrap { flex: 1; }
+    .slider-wrap input[type=range] { width: 100%; cursor: pointer; }
+    .labels {
+      display: flex; justify-content: space-between; font-size: 11px; color: #4b5563; margin-top: 4px;
+    }
+    .year-display { font-size: 18px; font-weight: 800; color: #1f2937; min-width: 68px; text-align: right; }
+
+    /* 경로 대시 애니메이션 */
+    @keyframes dashMove {
+      from { stroke-dashoffset: 40; }
+      to { stroke-dashoffset: 0; }
+    }
+    .animated-path {
+      stroke-dasharray: 8, 8;
+      animation: dashMove 1.2s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="top-bar">
+    <div class="panel title">삼국시대 전성기 변천사 맵</div>
+    <div class="panel layers">
+      <label><input type="checkbox" id="toggleTerritory" checked /> 영토</label>
+      <label><input type="checkbox" id="toggleMovement" checked /> 이동 경로</label>
+      <label><input type="checkbox" id="toggleEvent" checked /> 주요 사건</label>
+    </div>
+  </div>
+
+  <div class="event-card" id="eventCard">
+    <span class="badge" id="cardBadge">백제</span>
+    <h2 id="cardTitle">사건명</h2>
+    <div class="meta" id="cardMeta">연도 · 왕</div>
+    <p id="cardSummary">설명</p>
+    <div class="card-nav">
+      <button onclick="stepStage(-1)">◀ 이전 시기</button>
+      <button onclick="stepStage(1)">다음 시기 ▶</button>
+    </div>
+  </div>
+
+  <div class="timeline-bar">
+    <button class="play-btn" id="playBtn" onclick="togglePlay()">▶ 재생</button>
+    <div class="slider-wrap">
+      <input type="range" id="stageSlider" min="0" max="2" step="1" value="0" />
+      <div class="labels">
+        <span>371년 (4C 백제 전성기)</span>
+        <span>475년 (5C 고구려 전성기)</span>
+        <span>553년 (6C 신라 전성기)</span>
+      </div>
+    </div>
+    <div class="year-display" id="yearDisplay">371년</div>
+  </div>
+
+  <script>
+    // 1. 지도 초기화 (지형 중심의 깔끔한 베이스맵)
+    const map = L.map('map', { zoomControl: false }).setView([37.8, 127.2], 6);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 12
+    }).addTo(map);
+    L.control.zoom({ position: 'topleft' }).addTo(map);
+
+    // 2. 핵심 데이터 (추후 외부 GeoJSON 파일로 분리 가능)
+    const stages = [
+      {
+        year: 371,
+        nation: "백제",
+        color: "#2563eb",
+        title: "근초고왕의 평양성 공격",
+        king: "백제 근초고왕",
+        summary: "4세기 백제 전성기. 한강 유역을 완전히 장악하고 북으로 고구려의 평양성을 공격해 고국원왕을 전사시킴. 남으로는 마한 잔여 세력을 복속.",
+        center: [38.0, 126.8],
+        zoom: 6,
+        territories: [
+          { name: "고구려", color: "#dc2626", coords: [[42.0,123.5],[42.5,130.0],[39.0,128.5],[38.5,125.5],[40.0,124.0]] },
+          { name: "백제", color: "#2563eb", coords: [[38.4,125.6],[38.2,127.6],[36.2,127.8],[34.8,126.2],[36.5,125.8]] },
+          { name: "신라", color: "#ca8a04", coords: [[37.6,128.3],[37.2,129.4],[35.3,129.2],[35.5,128.1]] },
+          { name: "가야", color: "#16a34a", coords: [[36.1,127.9],[35.4,128.7],[34.9,128.3],[35.2,127.6]] }
+        ],
+        movements: [
+          { label: "근초고왕 북진", color: "#1d4ed8", coords: [[37.51,127.11],[38.2,126.4],[39.04,125.76]] }
+        ],
+        events: [
+          { name: "한성 (백제 수도)", coords: [37.51, 127.11] },
+          { name: "평양성 전투", coords: [39.04, 125.76] }
+        ]
+      },
+      {
+        year: 475,
+        nation: "고구려",
+        color: "#dc2626",
+        title: "장수왕의 남진과 한성 함락",
+        king: "고구려 장수왕 / 백제 개로왕",
+        summary: "5세기 고구려 전성기. 평양 천도(427) 이후 남진 정책을 추진해 백제의 수도 한성을 함락시키고 한강 유역을 차지함. 백제는 웅진(공주)으로 천도.",
+        center: [38.8, 127.0],
+        zoom: 6,
+        territories: [
+          { name: "고구려", color: "#dc2626", coords: [[43.0,121.5],[43.2,130.8],[38.5,129.0],[36.8,128.0],[36.8,126.3],[39.8,124.2]] },
+          { name: "백제", color: "#2563eb", coords: [[36.7,126.2],[36.7,127.6],[35.0,127.2],[34.8,126.0]] },
+          { name: "신라", color: "#ca8a04", coords: [[37.0,128.1],[37.0,129.4],[35.3,129.3],[35.4,128.1]] },
+          { name: "가야", color: "#16a34a", coords: [[36.0,127.7],[35.4,128.6],[34.9,128.2],[35.2,127.4]] }
+        ],
+        movements: [
+          { label: "장수왕 남진", color: "#b91c1c", coords: [[39.04,125.76],[38.1,126.3],[37.51,127.11]] },
+          { label: "백제 웅진 천도", color: "#2563eb", coords: [[37.51,127.11],[36.45,127.12]] }
+        ],
+        events: [
+          { name: "한성 함락", coords: [37.51, 127.11] },
+          { name: "웅진(공주) 천도", coords: [36.45, 127.12] },
+          { name: "충주(중원고구려비)", coords: [37.0, 127.9] }
+        ]
+      },
+      {
+        year: 553,
+        nation: "신라",
+        color: "#ca8a04",
+        title: "진흥왕의 한강 유역 장악",
+        king: "신라 진흥왕",
+        summary: "6세기 신라 전성기. 나제동맹을 통해 한강 상류를 차지한 뒤, 백제 영역이던 한강 하류까지 점령하여 당항성을 확보하고 중국과 직접 교류함.",
+        center: [37.5, 127.5],
+        zoom: 6,
+        territories: [
+          { name: "고구려", color: "#dc2626", coords: [[42.8,122.0],[42.5,130.5],[40.0,129.0],[38.4,127.8],[38.0,125.6],[40.2,124.2]] },
+          { name: "신라", color: "#ca8a04", coords: [[39.8,127.8],[39.5,128.8],[37.5,129.4],[35.1,129.1],[35.2,127.9],[36.6,127.7],[37.6,126.5],[38.1,127.2]] },
+          { name: "백제", color: "#2563eb", coords: [[36.8,126.1],[36.5,127.5],[34.7,127.4],[34.7,126.0]] }
+        ],
+        movements: [
+          { label: "신라 한강 진출", color: "#a16207", coords: [[35.84,129.22],[36.8,128.1],[37.51,127.11]] }
+        ],
+        events: [
+          { name: "한강 하류 점령", coords: [37.51, 127.11] },
+          { name: "금성(경주)", coords: [35.84, 129.22] },
+          { name: "사비(부여)", coords: [36.28, 126.91] }
+        ]
+      }
+    ];
+
+    const territoryLayer = L.layerGroup().addTo(map);
+    const movementLayer = L.layerGroup().addTo(map);
+    const eventLayer = L.layerGroup().addTo(map);
+
+    let currentIdx = 0;
+    let playTimer = null;
+
+    function renderStage(idx) {
+      currentIdx = idx;
+      const data = stages[idx];
+
+      // 레이어 초기화
+      territoryLayer.clearLayers();
+      movementLayer.clearLayers();
+      eventLayer.clearLayers();
+
+      // 영토 폴리곤
+      data.territories.forEach(t => {
+        L.polygon(t.coords, {
+          color: t.color, fillColor: t.color, fillOpacity: 0.35, weight: 2
+        }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
+      });
+
+      // 이동 경로 애니메이션
+      data.movements.forEach(m => {
+        L.polyline(m.coords, {
+          color: m.color, weight: 4, className: 'animated-path'
+        }).bindTooltip(m.label).addTo(movementLayer);
+      });
+
+      // 주요 사건 핀
+      data.events.forEach(e => {
+        L.circleMarker(e.coords, {
+          radius: 7, color: '#fff', weight: 2, fillColor: data.color, fillOpacity: 1
+        }).bindTooltip(e.name, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(eventLayer);
+      });
+
+      // UI 업데이트
+      document.getElementById('stageSlider').value = idx;
+      document.getElementById('yearDisplay').innerText = data.year + '년';
+      const badge = document.getElementById('cardBadge');
+      badge.innerText = data.nation;
+      badge.style.backgroundColor = data.color;
+      document.getElementById('cardTitle').innerText = data.title;
+      document.getElementById('cardMeta').innerText = `${data.year}년 · ${data.king}`;
+      document.getElementById('cardSummary').innerText = data.summary;
+
+      map.flyTo(data.center, data.zoom, { duration: 1.0 });
+    }
+
+    function stepStage(delta) {
+      const next = (currentIdx + delta + stages.length) % stages.length;
+      renderStage(next);
+    }
+
+    function togglePlay() {
+      const btn = document.getElementById('playBtn');
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        btn.innerText = '▶ 재생';
+      } else {
+        btn.innerText = '⏸ 일시정지';
+        playTimer = setInterval(() => stepStage(1), 2500);
+      }
+    }
+
+    // 이벤트 리스너
+    document.getElementById('stageSlider').addEventListener('input', e => renderStage(Number(e.target.value)));
+    document.getElementById('toggleTerritory').addEventListener('change', e => e.target.checked ? map.addLayer(territoryLayer) : map.removeLayer(territoryLayer));
+    document.getElementById('toggleMovement').addEventListener('change', e => e.target.checked ? map.addLayer(movementLayer) : map.removeLayer(movementLayer));
+    document.getElementById('toggleEvent').addEventListener('change', e => e.target.checked ? map.addLayer(eventLayer) : map.removeLayer(eventLayer));
+
+    // 초기 실행
+    renderStage(0);
+  </script>
+</body>
+</html>
