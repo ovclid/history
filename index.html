@@ -81,23 +81,24 @@
   <!-- 세력별 SVG 방사형 그라데이션 정의 -->
   <svg width="0" height="0" style="position:absolute;">
     <defs>
-      <radialGradient id="grad-gog" cx="45%" cy="45%" r="60%">
-        <stop offset="0%" stop-color="#dc2626" stop-opacity="0.62" />
-        <stop offset="65%" stop-color="#dc2626" stop-opacity="0.24" />
+      <radialGradient id="grad-gog" cx="45%" cy="45%" r="55%">
+        <stop offset="0%" stop-color="#dc2626" stop-opacity="0.72" />
+        <stop offset="55%" stop-color="#dc2626" stop-opacity="0.32" />
         <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
       </radialGradient>
-      <radialGradient id="grad-bae" cx="50%" cy="50%" r="62%">
-        <stop offset="0%" stop-color="#2563eb" stop-opacity="0.62" />
-        <stop offset="65%" stop-color="#2563eb" stop-opacity="0.24" />
+      <radialGradient id="grad-bae" cx="50%" cy="50%" r="58%">
+        <stop offset="0%" stop-color="#2563eb" stop-opacity="0.72" />
+        <stop offset="55%" stop-color="#2563eb" stop-opacity="0.32" />
         <stop offset="100%" stop-color="#2563eb" stop-opacity="0" />
       </radialGradient>
-      <radialGradient id="grad-sil" cx="55%" cy="55%" r="62%">
-        <stop offset="0%" stop-color="#ca8a04" stop-opacity="0.62" />
-        <stop offset="65%" stop-color="#ca8a04" stop-opacity="0.24" />
+      <radialGradient id="grad-sil" cx="55%" cy="55%" r="58%">
+        <stop offset="0%" stop-color="#ca8a04" stop-opacity="0.72" />
+        <stop offset="55%" stop-color="#ca8a04" stop-opacity="0.32" />
         <stop offset="100%" stop-color="#ca8a04" stop-opacity="0" />
       </radialGradient>
-      <radialGradient id="grad-gay" cx="50%" cy="50%" r="65%">
-        <stop offset="0%" stop-color="#16a34a" stop-opacity="0.55" />
+      <radialGradient id="grad-gay" cx="50%" cy="50%" r="60%">
+        <stop offset="0%" stop-color="#16a34a" stop-opacity="0.65" />
+        <stop offset="60%" stop-color="#16a34a" stop-opacity="0.25" />
         <stop offset="100%" stop-color="#16a34a" stop-opacity="0" />
       </radialGradient>
     </defs>
@@ -245,23 +246,22 @@
       movementLayer.clearLayers();
       eventLayer.clearLayers();
 
-      // 영토 폴리곤: 경계선 제거 + SVG 방사형 그라데이션 채우기
+      // 영토 폴리곤: 경계선 제거 + SVG 방사형 그라데이션 직접 적용
       data.territories.forEach(t => {
-          const layer = L.polygon(t.coords, {
-            stroke: false,
-            fill: true,
-            fillColor: t.color,
-            fillOpacity: 0.35,
-            interactive: true
-          }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
-        
-          // addTo() 직후에는 이미 DOM 요소가 생성되어 있으므로 바로 속성 변경
-          const pathEl = layer.getElement();
-          if (pathEl && gradMap[t.name]) {
-            pathEl.setAttribute('fill', gradMap[t.name]);
-            pathEl.setAttribute('fill-opacity', '1');
-          }
-        });
+        const layer = L.polygon(t.coords, {
+          stroke: false,
+          fill: true,
+          fillColor: t.color,
+          fillOpacity: 0.35,
+          interactive: true
+        }).bindTooltip(t.name, { permanent: false }).addTo(territoryLayer);
+
+        // addTo() 완료 후 즉시 DOM path의 fill 속성을 그라데이션으로 교체
+        const pathEl = layer.getElement();
+        if (pathEl && gradMap[t.name]) {
+          pathEl.setAttribute('fill', gradMap[t.name]);
+          pathEl.setAttribute('fill-opacity', '1');
+        }
       });
 
       // 이동 경로 애니메이션
